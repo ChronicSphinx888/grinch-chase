@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<!-- build: pending -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='22' width='44' height='34' rx='6' fill='%23d92638'/%3E%3Crect x='28' y='22' width='8' height='34' fill='%23ffd84d'/%3E%3Crect x='10' y='35' width='44' height='8' fill='%23ffd84d'/%3E%3Ccircle cx='24' cy='18' r='8' fill='%23ffd84d'/%3E%3Ccircle cx='40' cy='18' r='8' fill='%23ffd84d'/%3E%3C/svg%3E" />
+  <title>Catch the Grinch! — Whoville 3D Chase</title>
+  <meta name="description" content="A festive 3D Three.js chase game around snowy Whoville Town Square to catch the Grinch and rescue stolen Christmas presents." />
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <div id="app" class="game-shell">
+    <canvas id="game-canvas" aria-label="Catch the Grinch 3D Game Canvas"></canvas>
+
+    <!-- Comic Speech Bubbles Layer -->
+    <div id="bubble-layer" class="bubble-layer" aria-hidden="true"></div>
+
+    <!-- Top Gameplay HUD -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="avatar-ring">
+          <img id="hud-avatar" alt="Player portrait" />
+        </div>
+        <div class="meters">
+          <div class="meter-row">
+            <span class="meter-label">DASH</span>
+            <div class="stamina-track">
+              <div id="stamina-fill" class="stamina-fill"></div>
+            </div>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">SNOW</span>
+            <div id="snowball-pips" class="snowball-pips" aria-label="Snowball ammo"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="timer-pill" id="timer-display">1:30</div>
+        <div class="catch-pips" id="catch-pips" aria-label="Grinch catches progress"></div>
+        <div class="score-readout"><span id="score-display">0</span> <span class="pts-label">PTS</span></div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-cam" class="icon-btn" type="button" title="Toggle camera view (C)">
+          <span class="btn-glyph">🎥</span>
+          <span class="btn-text" id="cam-label">3/4</span>
+        </button>
+        <button id="btn-touch-toggle" class="icon-btn" type="button" title="Toggle mobile touch controls" aria-label="Toggle mobile touch controls">
+          <span class="btn-glyph">📱</span>
+        </button>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle sound (M)">
+          <span class="btn-glyph" id="mute-glyph">🔊</span>
+        </button>
+        <button id="btn-restart-hud" class="icon-btn" type="button" title="Restart chase (R)">
+          <span class="btn-glyph">↻</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Corner Minimap Radar (visible while playing) -->
+    <div id="minimap-wrap" class="minimap-wrap hidden">
+      <canvas id="minimap" width="112" height="112" aria-label="Whoville Square Radar"></canvas>
+    </div>
+
+    <!-- Desktop Controls Hint -->
+    <div id="controls-bar" class="controls-bar hidden">
+      <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Run</span>
+      <span><kbd>Space</kbd> Dash</span>
+      <span><kbd>F</kbd> / <kbd>Click</kbd> Snowball</span>
+      <span><kbd>C</kbd> Camera</span>
+    </div>
+
+    <!-- Touch / Mobile Controls -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div id="joystick-zone" class="joystick-zone" aria-label="Movement joystick">
+        <span class="joy-dir joy-up" aria-hidden="true">▲</span>
+        <span class="joy-dir joy-down" aria-hidden="true">▼</span>
+        <span class="joy-dir joy-left" aria-hidden="true">◀</span>
+        <span class="joy-dir joy-right" aria-hidden="true">▶</span>
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+      <div class="touch-actions">
+        <button id="btn-touch-snow" class="touch-btn snow-btn" type="button" aria-label="Throw snowball">
+          <span class="touch-icon">❄</span>
+          <span class="touch-label">SNOW</span>
+          <span id="touch-snow-badge" class="touch-badge">5</span>
+        </button>
+        <button id="btn-touch-dash" class="touch-btn dash-btn" type="button" aria-label="Dash sprint">
+          <span class="touch-icon">⚡</span>
+          <span class="touch-label">DASH</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Title Overlay (kept low so Boy & Grinch showcase is unobstructed!) -->
+    <section id="title-overlay" class="title-overlay">
+      <div class="title-card">
+        <div class="title-head-row">
+          <div class="title-avatar-wrap">
+            <img id="title-avatar" alt="Hero portrait" />
+          </div>
+          <div class="title-copy">
+            <h1>Catch the Grinch!</h1>
+            <p class="subtitle">Chase the sneaky Grinch through snowy Whoville &amp; rescue the stolen gifts — tag him 5 times before Christmas Eve runs out!</p>
+          </div>
+        </div>
+        <div class="title-actions">
+          <button id="btn-start" class="primary-btn" type="button">Start Chase</button>
+          <div id="title-hints" class="mini-hints">
+            <span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move</span>
+            <span><kbd>Space</kbd> Dash</span>
+            <span><kbd>F</kbd> Snowball</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory / Time-Up Modal -->
+    <section id="end-overlay" class="end-overlay hidden">
+      <div class="end-card">
+        <div class="end-avatar-wrap">
+          <img id="end-avatar" alt="Player portrait" />
+        </div>
+        <h2 id="end-title">Christmas Saved!</h2>
+        <p id="end-subtitle">You caught the Grinch and returned every stolen present to Whoville!</p>
+        <div class="rank-badge" id="end-rank">RANK S</div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">SCORE</span>
+            <span class="stat-val" id="stat-score">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">TIME LEFT</span>
+            <span class="stat-val" id="stat-time">0:00</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">GIFTS SAVED</span>
+            <span class="stat-val" id="stat-gifts">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">SNOW HITS</span>
+            <span class="stat-val" id="stat-snow">0</span>
+          </div>
+        </div>
+        <button id="btn-play-again" class="primary-btn" type="button">Play Again</button>
+      </div>
+    </section>
+
+    <!-- WebGL Fallback Notice -->
+    <section id="webgl-fallback" class="end-overlay hidden">
+      <div class="end-card">
+        <h2>3D Display Unavailable</h2>
+        <p>Your browser could not initialize WebGL for Catch the Grinch. Please enable hardware acceleration or try a modern desktop or mobile browser.</p>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
